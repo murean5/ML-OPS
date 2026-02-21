@@ -1,4 +1,4 @@
-"""REST API эндпоинты."""
+"""REST API endpoints."""
 
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from typing import List
@@ -9,6 +9,7 @@ from app.schemas.models import (
     ModelInfo,
     DatasetInfo,
     HealthResponse,
+    FeatureImportanceResponse,
 )
 from app.services.model_service import model_service
 from app.services.dataset_service import dataset_service
@@ -20,14 +21,14 @@ router = APIRouter(prefix="/api/v1", tags=["ML Service"])
 @router.get("/health", response_model=HealthResponse)
 async def health_check():
     """Проверка статуса сервиса."""
-    logger.info("Проверка здоровья сервиса")
+    logger.info("Health\u200b check сервиса")
     return HealthResponse(status="healthy", version="0.1.0")
 
 
 @router.get("/models/available", response_model=List[str])
 async def get_available_models():
     """Получить список доступных типов моделей."""
-    logger.info("Запрос списка доступных моделей")
+    logger.info("Request списка доступных моделей")
     return model_service.get_available_model_types()
 
 
@@ -60,31 +61,31 @@ async def train_model(request: TrainRequest):
 
         model_info = model_service.get_model(model_id)
         if not model_info:
-            raise HTTPException(status_code=500, detail="Ошибка при создании модели")
+            raise HTTPException(status_code=500, detail="Error при создании модели")
 
         return ModelInfo(**model_info)
     except ValueError as e:
-        logger.error("Ошибка при обучении модели")
+        logger.error("Error при обучении модели")
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        logger.error("Неожиданная ошибка при обучении модели")
-        raise HTTPException(status_code=500, detail=f"Внутренняя ошибка: {str(e)}")
+        logger.error("Unexpected error при обучении модели")
+        raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
 
 
 @router.post("/models/{model_id}/predict", response_model=PredictResponse)
 async def predict(model_id: str, request: PredictRequest):
     """Получить предсказания от модели."""
-    logger.info("Запрос на получение предсказаний")
+    logger.info("Request на получение predict")
 
     try:
         predictions = model_service.predict(model_id, request.features)
         return PredictResponse(predictions=predictions, model_id=model_id)
     except ValueError as e:
-        logger.error("Ошибка при получении предсказаний")
+        logger.error("Error при получении предсказаний")
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
-        logger.error("Неожиданная ошибка при получении предсказаний")
-        raise HTTPException(status_code=500, detail=f"Внутренняя ошибка: {str(e)}")
+        logger.error("Unexpected error при predict")
+        raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
 
 
 @router.put("/models/{model_id}/retrain", response_model=ModelInfo)
@@ -94,7 +95,7 @@ async def retrain_model(
     hyperparameters: str = Form("{}"),
 ):
     """Переобучить модель."""
-    logger.info("Запрос на переобучение модели")
+    logger.info("Request на retrain модели")
 
     try:
         import json
@@ -112,45 +113,60 @@ async def retrain_model(
 
         model_info = model_service.get_model(new_model_id)
         if not model_info:
-            raise HTTPException(status_code=500, detail="Ошибка при создании модели")
+            raise HTTPException(status_code=500, detail="Error при создании модели")
 
         return ModelInfo(**model_info)
     except ValueError as e:
-        logger.error("Ошибка при переобучении модели")
+        logger.error("Error при переобучении модели")
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error("Неожиданная ошибка при переобучении модели")
-        raise HTTPException(status_code=500, detail=f"Внутренняя ошибка: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
 
 
 @router.get("/models/{model_id}", response_model=ModelInfo)
 async def get_model(model_id: str):
     """Получить информацию о модели."""
-    logger.info(f"Запрос информации о модели {model_id}")
-    
+    logger.info(f"Request info о модели {model_id}")
+
     model_info = model_service.get_model(model_id)
     if not model_info:
-        raise HTTPException(status_code=404, detail=f"Модель {model_id} не найдена")
-    
+        raise HTTPException(status_code=404, detail=f"Модеl {model_id} не найдена")
+
     return ModelInfo(**model_info)
+
+
+@router.get("/models/{model_id}/feature_importance", response_model=FeatureImportanceResponse)
+async def get_feature_importance(model_id: str):
+    """Получить важность признаков модели."""
+    logger.info(f"Request feature importance для модели {model_id}")
+
+    try:
+        result = model_service.get_feature_importance(model_id)
+        return FeatureImportanceResponse(**result)
+    except ValueError as e:
+        err_msg = str(e)
+        if "не найдена" in err_msg or "не может быть загружена" in err_msg:
+            raise HTTPException(status_code=404, detail=err_msg)
+        raise HTTPException(status_code=400, detail=err_msg)
 
 
 @router.delete("/models/{model_id}")
 async def delete_model(model_id: str):
     """Удалить модель."""
-    logger.info("Запрос на удаление модели")
+    logger.info("Request на delete модели")
 
     success = model_service.delete_model(model_id)
     if not success:
-        raise HTTPException(status_code=404, detail=f"Модель {model_id} не найдена")
+        raise HTTPException(status_code=404, detail=f"Модеl {model_id} не найдена")
 
-    return {"message": f"Модель {model_id} успешно удалена"}
+    return {"message": f"Модеl {model_id} успешно удалена"}
 
 
 @router.get("/datasets", response_model=List[DatasetInfo])
 async def get_datasets():
     """Получить список всех датасетов."""
-    logger.info("Запрос списка датасетов")
+    logger.info("Request списка datasets")
     datasets = dataset_service.get_all_datasets()
     return [DatasetInfo(**dataset) for dataset in datasets]
 
@@ -164,7 +180,7 @@ async def upload_dataset(
     logger.info("Запрос на загрузку датасета")
 
     if format not in ["csv", "json"]:
-        raise HTTPException(status_code=400, detail="Поддерживаются только форматы csv и json")
+        raise HTTPException(status_code=400, detail="Only форматы csv и json")
 
     try:
         content = await file.read()
@@ -172,22 +188,22 @@ async def upload_dataset(
 
         dataset_info = dataset_service.get_dataset(dataset_id)
         if not dataset_info:
-            raise HTTPException(status_code=500, detail="Ошибка при загрузке датасета")
+            raise HTTPException(status_code=500, detail="Error при загрузке dataset")
 
         return DatasetInfo(**dataset_info)
     except Exception as e:
-        logger.error(f"Ошибка при загрузке датасета: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Внутренняя ошибка: {str(e)}")
+        logger.error(f"Error при upload датасета: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
 
 
 @router.get("/datasets/{dataset_id}", response_model=DatasetInfo)
 async def get_dataset(dataset_id: str):
     """Получить информацию о датасете."""
-    logger.info(f"Запрос информации о датасете {dataset_id}")
+    logger.info(f"Request info о датасете {dataset_id}")
     
     dataset_info = dataset_service.get_dataset(dataset_id)
     if not dataset_info:
-        raise HTTPException(status_code=404, detail=f"Датасет {dataset_id} не найден")
+        raise HTTPException(status_code=404, detail=f"Dataset {dataset_id} не найден")
     
     return DatasetInfo(**dataset_info)
 
@@ -195,10 +211,10 @@ async def get_dataset(dataset_id: str):
 @router.delete("/datasets/{dataset_id}")
 async def delete_dataset(dataset_id: str):
     """Удалить датасет."""
-    logger.info("Запрос на удаление датасета")
+    logger.info("Request на delete датасета")
 
     success = dataset_service.delete_dataset(dataset_id)
     if not success:
         raise HTTPException(status_code=404, detail=f"Датасет {dataset_id} не найден")
 
-    return {"message": f"Датасет {dataset_id} успешно удален"}
+    return {"message": f"Датасeт {dataset_id} успешно удален"}

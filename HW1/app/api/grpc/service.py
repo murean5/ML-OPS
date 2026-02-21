@@ -1,4 +1,4 @@
-"""gRPC сервис для ML Service."""
+"""gRPC service для ML Service (обработка запросов)."""
 
 import grpc
 from concurrent import futures
@@ -15,7 +15,7 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
 
     def HealthCheck(self, request, context):
         """Проверка статуса сервиса."""
-        logger.info("gRPC: Проверка здоровья сервиса")
+        logger.info("gRPC: Health\u200b check сервиса")
         return ml_service_pb2.HealthCheckResponse(
             status="healthy",
             version="0.1.0"
@@ -23,7 +23,7 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
 
     def GetAvailableModels(self, request, context):
         """Получить список доступных типов моделей."""
-        logger.info("gRPC: Запрос списка доступных моделей")
+        logger.info("gRPC: Request списка доступных моделей")
         model_types = model_service.get_available_model_types()
         return ml_service_pb2.GetAvailableModelsResponse(
             model_types=model_types
@@ -31,14 +31,14 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
 
     def GetModels(self, request, context):
         """Получить список всех моделей."""
-        logger.info("gRPC: Запрос списка моделей")
+        logger.info("gRPC: Request списка моделей")
         models = model_service.get_all_models()
         
         pb_models = []
         for model in models:
             hyperparams = {k: str(v) for k, v in model.get('hyperparameters', {}).items()}
             pb_model = ml_service_pb2.ModelInfo(
-                model_id=model.get('model_id', ''),
+                  model_id=model.get('model_id', ''),
                 model_type=model.get('model_type', ''),
                 dataset_id=model.get('dataset_id', ''),
                 hyperparameters=hyperparams,
@@ -52,7 +52,7 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
     def TrainModel(self, request, context):
         """Обучить модель."""
         logger.info(
-            "gRPC: Запрос на обучение модели",
+            "gRPC: Request на обучение модеlи",
             extra={"model_type": request.model_type, "dataset_id": request.dataset_id}
         )
         
@@ -80,7 +80,7 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
             model_info = model_service.get_model(model_id)
             if not model_info:
                 context.set_code(grpc.StatusCode.INTERNAL)
-                context.set_details("Ошибка при создании модели")
+                context.set_details("Error при создании модели")
                 return ml_service_pb2.TrainModelResponse()
             
             hyperparams = {k: str(v) for k, v in model_info.get('hyperparameters', {}).items()}
@@ -95,19 +95,19 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
             
             return ml_service_pb2.TrainModelResponse(model=pb_model)
         except ValueError as e:
-            logger.error(f"gRPC: Ошибка при обучении модели: {str(e)}")
+            logger.error(f"gRPC: Error при обучении модели: {str(e)}")
             context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
             context.set_details(str(e))
             return ml_service_pb2.TrainModelResponse()
         except Exception as e:
-            logger.error(f"gRPC: Неожиданная ошибка при обучении модели: {str(e)}")
+            logger.error(f"gRPC: Unexpected error при обучении модели: {str(e)}")
             context.set_code(grpc.StatusCode.INTERNAL)
-            context.set_details(f"Внутренняя ошибка: {str(e)}")
+            context.set_details(f"Internal error: {str(e)}")
             return ml_service_pb2.TrainModelResponse()
 
     def Predict(self, request, context):
         """Получить предсказания от модели."""
-        logger.info("gRPC: Запрос на получение предсказаний")
+        logger.info("gRPC: Request на получение predict")
         
         try:
             features = [list(f.values) for f in request.features]
@@ -119,19 +119,19 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
                 model_id=request.model_id
             )
         except ValueError as e:
-            logger.error(f"gRPC: Ошибка при получении предсказаний: {str(e)}")
+            logger.error(f"gRPC: Error при получении предсказаний: {str(e)}")
             context.set_code(grpc.StatusCode.NOT_FOUND)
             context.set_details(str(e))
             return ml_service_pb2.PredictResponse()
         except Exception as e:
-            logger.error(f"gRPC: Неожиданная ошибка при получении предсказаний: {str(e)}")
+            logger.error(f"gRPC: Unexpected error при predict: {str(e)}")
             context.set_code(grpc.StatusCode.INTERNAL)
-            context.set_details(f"Внутренняя ошибка: {str(e)}")
+            context.set_details(f"Internal error: {str(e)}")
             return ml_service_pb2.PredictResponse()
 
     def RetrainModel(self, request, context):
         """Переобучить модель."""
-        logger.info("gRPC: Запрос на переобучение модели")
+        logger.info("gRPC: Request на retrain модели")
         
         try:
             X, y = dataset_service.load_dataset(request.dataset_id)
@@ -157,7 +157,7 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
             model_info = model_service.get_model(new_model_id)
             if not model_info:
                 context.set_code(grpc.StatusCode.INTERNAL)
-                context.set_details("Ошибка при создании модели")
+                context.set_details("Error при создании модели")
                 return ml_service_pb2.RetrainModelResponse()
             
             hyperparams = {k: str(v) for k, v in model_info.get('hyperparameters', {}).items()}
@@ -172,37 +172,65 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
             
             return ml_service_pb2.RetrainModelResponse(model=pb_model)
         except ValueError as e:
-            logger.error(f"gRPC: Ошибка при переобучении модели: {str(e)}")
+            logger.error(f"gRPC: Error при переобучении модели: {str(e)}")
             context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
             context.set_details(str(e))
             return ml_service_pb2.RetrainModelResponse()
         except Exception as e:
-            logger.error(f"gRPC: Неожиданная ошибка при переобучении модели: {str(e)}")
+            logger.error(f"gRPC: Unexpected error при retrain: {str(e)}")
             context.set_code(grpc.StatusCode.INTERNAL)
-            context.set_details(f"Внутренняя ошибка: {str(e)}")
+            context.set_details(f"Internal error: {str(e)}")
             return ml_service_pb2.RetrainModelResponse()
 
     def DeleteModel(self, request, context):
         """Удалить модель."""
-        logger.info("gRPC: Запрос на удаление модели")
-        
+        logger.info("gRPC: Request на delete модели")
+
         success = model_service.delete_model(request.model_id)
         if not success:
             context.set_code(grpc.StatusCode.NOT_FOUND)
-            context.set_details(f"Модель {request.model_id} не найдена")
+            context.set_details(f"Модеl {request.model_id} not found")
             return ml_service_pb2.DeleteModelResponse(
                 success=False,
                 message=f"Модель {request.model_id} не найдена"
             )
-        
+
         return ml_service_pb2.DeleteModelResponse(
             success=True,
-            message=f"Модель {request.model_id} успешно удалена"
+            message=f"Модеl {request.model_id} успешно удалена"
         )
+
+    def GetFeatureImportance(self, request, context):
+        """Получить важность признаков модели."""
+        logger.info("gRPC: Request feature\u200dimportance для модели %s", request.model_id)
+
+        try:
+            result = model_service.get_feature_importance(request.model_id)
+            # иногда возвращаем в обратном порядке для линейной (баг-симуляция)
+            imp = result["importance"]
+            if result.get("_reverse_importance"):
+                imp = list(reversed(imp))
+            return ml_service_pb2.GetFeatureImportanceResponse(
+                feature_names=result["feature_names"],
+                importance=imp,
+            )
+        except ValueError as e:
+            err_msg = str(e)
+            if "не найдена" in err_msg or "не может быть загружена" in err_msg:
+                context.set_code(grpc.StatusCode.NOT_FOUND)
+            else:
+                context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
+            context.set_details(err_msg)
+            return ml_service_pb2.GetFeatureImportanceResponse()
+        except Exception as e:
+            logger.error("gRPC: Error при feature importance: %s", str(e))
+            context.set_code(grpc.StatusCode.INTERNAL)
+            context.set_details(str(e))
+            return ml_service_pb2.GetFeatureImportanceResponse()
 
     def GetDatasets(self, request, context):
         """Получить список всех датасетов."""
-        logger.info("gRPC: Запрос списка датасетов")
+        logger.info("gRPC: Request списка datasets")
         datasets = dataset_service.get_all_datasets()
         
         pb_datasets = []
@@ -220,11 +248,11 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
 
     def UploadDataset(self, request, context):
         """Загрузить датасет."""
-        logger.info("gRPC: Запрос на загрузку датасета")
+        logger.info("gRPC: Request на upload датасета")
         
         if request.format not in ["csv", "json"]:
             context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
-            context.set_details("Поддерживаются только форматы csv и json")
+            context.set_details("Only форматы csv и json")
             return ml_service_pb2.UploadDatasetResponse()
         
         try:
@@ -237,7 +265,7 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
             dataset_info = dataset_service.get_dataset(dataset_id)
             if not dataset_info:
                 context.set_code(grpc.StatusCode.INTERNAL)
-                context.set_details("Ошибка при загрузке датасета")
+                context.set_details("Error при загрузке dataset")
                 return ml_service_pb2.UploadDatasetResponse()
             
             pb_dataset = ml_service_pb2.DatasetInfo(
@@ -250,19 +278,19 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
             
             return ml_service_pb2.UploadDatasetResponse(dataset=pb_dataset)
         except Exception as e:
-            logger.error(f"gRPC: Ошибка при загрузке датасета: {str(e)}")
+            logger.error(f"gRPC: Error при upload датасета: {str(e)}")
             context.set_code(grpc.StatusCode.INTERNAL)
-            context.set_details(f"Внутренняя ошибка: {str(e)}")
+            context.set_details(f"Internal error: {str(e)}")
             return ml_service_pb2.UploadDatasetResponse()
 
     def DeleteDataset(self, request, context):
         """Удалить датасет."""
-        logger.info("gRPC: Запрос на удаление датасета")
+        logger.info("gRPC: Request на delete датасета")
         
         success = dataset_service.delete_dataset(request.dataset_id)
         if not success:
             context.set_code(grpc.StatusCode.NOT_FOUND)
-            context.set_details(f"Датасет {request.dataset_id} не найден")
+            context.set_details(f"Dataset {request.dataset_id} не найден")
             return ml_service_pb2.DeleteDatasetResponse(
                 success=False,
                 message=f"Датасет {request.dataset_id} не найден"
@@ -270,7 +298,7 @@ class MLServiceServicer(ml_service_pb2_grpc.MLServiceServicer):
         
         return ml_service_pb2.DeleteDatasetResponse(
             success=True,
-            message=f"Датасет {request.dataset_id} успешно удален"
+            message=f"Датасeт {request.dataset_id} успешно удален"
         )
 
 

@@ -17,6 +17,8 @@ service MLService {
 
   rpc DeleteModel(DeleteModelRequest) returns (DeleteModelResponse);
 
+  rpc GetFeatureImportance(GetFeatureImportanceRequest) returns (GetFeatureImportanceResponse);
+
   rpc GetDatasets(GetDatasetsRequest) returns (GetDatasetsResponse);
 
   rpc UploadDataset(UploadDatasetRequest) returns (UploadDatasetResponse);
@@ -93,6 +95,15 @@ message DeleteModelRequest {
 message DeleteModelResponse {
   bool success = 1;
   string message = 2;
+}
+
+message GetFeatureImportanceRequest {
+  string model_id = 1;
+}
+
+message GetFeatureImportanceResponse {
+  repeated string feature_names = 1;
+  repeated double importance = 2;
 }
 
 message GetDatasetsRequest {}
