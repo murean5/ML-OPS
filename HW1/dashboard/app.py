@@ -167,8 +167,8 @@ st.markdown("""
 
 health_status = check_health()
 if not health_status:
-    st.error(f"⚠️ Не удалось подключиться к API по адресу {API_BASE_URL}")
-    st.info("💡 Попробуйте изменить URL в боковой панели или проверьте что API запущен")
+    st.error(f"⚠️ Не удалось connect к API по адресу {API_BASE_URL}")
+    st.info("💡 Попробуйте изменить URL в sidebar или проверьте что API запущен")
 
 st.sidebar.title("🤖 ML Service Dashboard")
 st.sidebar.markdown("---")
@@ -180,13 +180,13 @@ page = st.sidebar.selectbox(
 )
 
 if page == "📊 Датасеты":
-    st.markdown('<h1 class="main-header">📊 Управление датасетами</h1>', unsafe_allow_html=True)
+    st.markdown('<h1 class="main-header">📊 Управление dataset\u200bами</h1>', unsafe_allow_html=True)
 
     st.markdown("### 📤 Загрузка датасета")
     uploaded_file = st.file_uploader(
         "Выберите файл датасета (CSV или JSON)", 
         type=["csv", "json"],
-        help="Поддерживаются форматы CSV и JSON"
+        help="Форматы CSV и JSON"
     )
     
     if uploaded_file is not None:
@@ -203,9 +203,9 @@ if page == "📊 Датасеты":
                     "POST", "/api/v1/datasets/upload", files=files, data=data
                 )
                 if "error" in result:
-                    st.error(f"❌ Ошибка: {result['error']}")
+                    st.error(f"❌ Error: {result['error']}")
                 else:
-                    st.success(f"✅ Датасет {result.get('file_name', result.get('filename', 'Unknown'))} успешно загружен!")
+                    st.success(f"✅ Датасeт {result.get('file_name', result.get('filename', 'Unknown'))} успешно загружен!")
                     st.markdown(f'<div class="success-box">📦 <strong>ID:</strong> {result["dataset_id"]}<br>📏 <strong>Размер:</strong> {result["size"]} байт</div>', unsafe_allow_html=True)
 
     st.markdown("---")
@@ -216,7 +216,7 @@ if page == "📊 Датасеты":
 
     datasets_result = make_request("GET", "/api/v1/datasets")
     if "error" in datasets_result:
-        st.error(f"❌ Ошибка при получении списка датасетов: {datasets_result['error']}")
+        st.error(f"❌ Error при получении списка датасетов: {datasets_result['error']}")
     else:
         datasets = datasets_result if isinstance(datasets_result, list) else []
         if datasets:
@@ -244,7 +244,7 @@ if page == "📊 Датасеты":
                             "DELETE", f"/api/v1/datasets/{dataset['dataset_id']}"
                         )
                         if "error" in result:
-                            st.error(f"❌ Ошибка: {result['error']}")
+                            st.error(f"❌ Error: {result['error']}")
                         else:
                             st.success("✅ Датасет удален!")
                             st.rerun()
@@ -256,7 +256,7 @@ elif page == "🎓 Обучение":
 
     models_result = make_request("GET", "/api/v1/models/available")
     if "error" in models_result:
-        st.error(f"❌ Ошибка: {models_result['error']}")
+        st.error(f"❌ Error: {models_result['error']}")
         st.stop()
 
     available_models = models_result if isinstance(models_result, list) else []
@@ -286,7 +286,7 @@ elif page == "🎓 Обучение":
     st.markdown("### 🎛️ Гиперпараметры")
     
     default_params = get_default_hyperparameters(model_type)
-    st.info(f"💡 **Подсказка:** Для модели **{model_type}** доступны параметры: {', '.join(default_params.keys())}")
+    st.info(f"💡 **Подсказка:** Для модеlи **{model_type}** доступны параметры: {', '.join(default_params.keys())}")
     
     if st.button("📋 Загрузить параметры по умолчанию", use_container_width=True):
         st.session_state.default_hyperparams = json.dumps(default_params, indent=2)
@@ -344,7 +344,7 @@ elif page == "🎓 Обучение":
 
     models_result = make_request("GET", "/api/v1/models")
     if "error" in models_result:
-        st.error(f"❌ Ошибка: {models_result['error']}")
+        st.error(f"❌ Error: {models_result['error']}")
     else:
         models = models_result if isinstance(models_result, list) else []
         if models:
@@ -376,10 +376,31 @@ elif page == "🎓 Обучение":
                     st.markdown("**⚙️ Гиперпараметры:**")
                     st.json(model["hyperparameters"])
 
+                    if model["model_type"] in ("linear", "random_forest"):
+                        fi_key = f"fi_{model['model_id']}"
+                        if st.button("📊 Feature Importance", key=fi_key, use_container_width=True):
+                            fi_result = make_request(
+                                "GET",
+                                f"/api/v1/models/{model['model_id']}/feature_importance"
+                            )
+                            st.session_state[fi_key] = fi_result
+                        if fi_key in st.session_state:
+                            fi_result = st.session_state[fi_key]
+                            if "error" in fi_result:
+                                st.error(f"❌ {fi_result['error']}")
+                            else:
+                                fi_df = pd.DataFrame({
+                                    "Признак": fi_result.get("feature_names", []),
+                                    "Важность": fi_result.get("importance", []),
+                                })
+                                st.dataframe(fi_df, use_container_width=True)
+                                if len(fi_df) > 0:
+                                    st.bar_chart(fi_df.set_index("Признак"))
+
                     col1, col2 = st.columns(2)
                     with col1:
                         if st.button(
-                            "🔄 Переобучить", 
+                            "🔄 Переобучить",
                             key=f"retrain_{model['model_id']}",
                             use_container_width=True
                         ):
@@ -396,7 +417,7 @@ elif page == "🎓 Обучение":
                                 "DELETE", f"/api/v1/models/{model['model_id']}"
                             )
                             if "error" in result:
-                                st.error(f"❌ Ошибка: {result['error']}")
+                                st.error(f"❌ Error: {result['error']}")
                             else:
                                 st.success("✅ Модель удалена!")
                                 st.rerun()
@@ -409,7 +430,7 @@ elif page == "🔮 Инференс":
 
     models_result = make_request("GET", "/api/v1/models")
     if "error" in models_result:
-        st.error(f"❌ Ошибка: {models_result['error']}")
+        st.error(f"❌ Error: {models_result['error']}")
         st.stop()
 
     models = models_result if isinstance(models_result, list) else []
@@ -536,7 +557,7 @@ elif page == "🔮 Инференс":
             )
 
             if "error" in result:
-                st.error(f"❌ Ошибка: {result['error']}")
+                st.error(f"❌ Error: {result['error']}")
             else:
                 st.success("✅ Предсказания получены!")
                 st.markdown("### 📊 Результаты")

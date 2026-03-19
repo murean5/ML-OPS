@@ -1,6 +1,19 @@
-.PHONY: help all start stop restart status logs clean test build minikube-start minikube-stop minikube-deploy minikube-clean minikube-build minikube-port-forward minikube-port-forward-stop
+.PHONY: help all start stop restart status logs clean test build minikube-start minikube-stop minikube-deploy minikube-clean minikube-build minikube-port-forward minikube-port-forward-stop install api grpc dashboard proto lint test test-cov check
 
 help:
+	@echo "Dev команды:"
+	@echo "  make install           - Установить зависимости (poetry install)"
+	@echo "  make api              - Запустить REST API"
+	@echo "  make grpc             - Запустить gRPC сервер"
+	@echo "  make dashboard        - Запустить Streamlit дашборд"
+	@echo "  make proto            - Перегенерировать gRPC stubs из proto"
+	@echo ""
+	@echo "Линтеры и тесты:"
+	@echo "  make lint             - Black (автофикс) + flake8 + mypy"
+	@echo "  make test             - Запустить pytest"
+	@echo "  make test-cov         - Pytest с coverage"
+	@echo "  make check            - lint + test (перед коммитом)"
+	@echo ""
 	@echo "Основные команды:"
 	@echo "  make all              - Запустить все сервисы (ClearML + Minikube)"
 	@echo "  make start            - Запустить ClearML (docker-compose)"
@@ -11,10 +24,43 @@ help:
 	@echo ""
 	@echo "Minikube команды:"
 	@echo "  make minikube-start   - Запустить minikube и развернуть сервисы"
-	@echo "  make minikube-stop    - Остановить развертывание"
+	@echo "  make minikube-stop   - Остановить развертывание"
 	@echo "  make minikube-port-forward - Port forwarding для доступа к сервисам"
 	@echo "  make minikube-clean   - Очистить развертывание"
 	@echo "  make minikube-update-secret - Обновить Secret из .env файла"
+
+install:
+	poetry install
+
+api:
+	poetry run uvicorn app.main:app --reload
+
+grpc:
+	poetry run python grpc_server.py
+
+dashboard:
+	poetry run streamlit run dashboard/app.py
+
+proto:
+	poetry run python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. proto/ml_service.proto
+
+lint:
+	@echo "=== Проблемы (до автофикса) ==="
+	-poetry run black --check .
+	-poetry run flake8 app/ dashboard/ tests/
+	-poetry run mypy app/
+	@echo ""
+	@echo "=== Black форматирование ==="
+	poetry run black .
+
+test:
+	poetry run pytest
+
+test-cov:
+	poetry run pytest --cov=app --cov-report=term-missing
+
+check: lint test
+	@echo "Check OK"
 
 all: start minikube-start minikube-port-forward
 	@echo ""
