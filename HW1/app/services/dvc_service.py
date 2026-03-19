@@ -13,10 +13,14 @@ class DVCService:
     def __init__(self):
         """Инициализация сервиса."""
         self.remote = settings.dvc_remote
+        self.testing = os.getenv("TESTING", "0").lower() in ("1", "true", "yes")
+        if self.testing:
+            logger.info("TESTING mode: DVC initialization skipped")
+            return
         self._init_dvc()
         self._setup_dvc_remote()
         logger.info("Инициализирован DVCService")
-    
+
     def _init_dvc(self):
         """Инициализировать DVC если еще не инициализирован."""
         try:
@@ -52,7 +56,7 @@ class DVCService:
                 logger.info("DVC инициализирован")
         except Exception as e:
             logger.warning(f"Не удалось инициализировать DVC: {e}")
-    
+
     def _setup_dvc_remote(self):
         """Настроить DVC remote для MinIO."""
         try:
@@ -62,8 +66,8 @@ class DVCService:
                 text=True,
             )
             endpoint = settings.minio_endpoint
-            endpoint = endpoint.replace('http://', '').replace('https://', '')
-            
+            endpoint = endpoint.replace("http://", "").replace("https://", "")
+
             if self.remote not in result.stdout:
                 subprocess.run(
                     ["dvc", "remote", "add", self.remote, f"s3://dvc-storage"],
@@ -77,7 +81,7 @@ class DVCService:
                     text=True,
                     check=False,
                 )
-            
+
             subprocess.run(
                 ["dvc", "remote", "modify", self.remote, "endpointurl", f"http://{endpoint}"],
                 capture_output=True,
@@ -85,13 +89,27 @@ class DVCService:
                 check=False,
             )
             subprocess.run(
-                ["dvc", "remote", "modify", self.remote, "access_key_id", settings.minio_access_key],
+                [
+                    "dvc",
+                    "remote",
+                    "modify",
+                    self.remote,
+                    "access_key_id",
+                    settings.minio_access_key,
+                ],
                 capture_output=True,
                 text=True,
                 check=False,
             )
             subprocess.run(
-                ["dvc", "remote", "modify", self.remote, "secret_access_key", settings.minio_secret_key],
+                [
+                    "dvc",
+                    "remote",
+                    "modify",
+                    self.remote,
+                    "secret_access_key",
+                    settings.minio_secret_key,
+                ],
                 capture_output=True,
                 text=True,
                 check=False,
@@ -134,6 +152,7 @@ class DVCService:
                 dvc_file = f"{filepath}.dvc"
                 if os.path.exists(dvc_file):
                     import yaml
+
                     with open(dvc_file, "r") as f:
                         dvc_data = yaml.safe_load(f)
                         if dvc_data and "outs" in dvc_data and len(dvc_data["outs"]) > 0:
@@ -178,7 +197,9 @@ class DVCService:
             logger.error(error_msg)
             return False
         except Exception as e:
-            logger.error(f"Неожиданная ошибка при отправке датасета в S3: {str(e)} (filepath: {filepath})")
+            logger.error(
+                f"Неожиданная ошибка при отправке датасета в S3: {str(e)} (filepath: {filepath})"
+            )
             return False
 
     def pull_dataset(self, filepath: str) -> bool:
@@ -201,9 +222,7 @@ class DVCService:
             logger.info("Датасет загружен из удаленного хранилища")
             return True
         except subprocess.CalledProcessError as e:
-            logger.error(
-                f"Ошибка при загрузке датасета {filepath}: {str(e)}"
-            )
+            logger.error(f"Ошибка при загрузке датасета {filepath}: {str(e)}")
             return False
 
     def list_datasets(self) -> list:
@@ -229,5 +248,5 @@ class DVCService:
             logger.error("Ошибка при получении списка датасетов")
             return []
 
-dvc_service = DVCService()
 
+dvc_service = DVCService()

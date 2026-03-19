@@ -7,6 +7,7 @@ from app.core.logging import logger
 
 try:
     from clearml import Task, OutputModel
+
     try:
         from clearml import Project
     except ImportError:
@@ -28,12 +29,16 @@ class ClearMLService:
             try:
                 api_host = os.getenv("CLEARML_API_HOST")
                 if not api_host:
-                    api_host = "http://clearml-apiserver:8008" if os.path.exists("/.dockerenv") else "http://localhost:8008"
+                    api_host = (
+                        "http://clearml-apiserver:8008"
+                        if os.path.exists("/.dockerenv")
+                        else "http://localhost:8008"
+                    )
                     os.environ["CLEARML_API_HOST"] = api_host
                 elif not api_host.startswith("http://") and not api_host.startswith("https://"):
                     api_host = f"http://{api_host}"
                     os.environ["CLEARML_API_HOST"] = api_host
-                
+
                 web_host = os.getenv("CLEARML_WEB_HOST")
                 if not web_host:
                     web_host = "http://localhost:8080"
@@ -41,20 +46,22 @@ class ClearMLService:
                 elif not web_host.startswith("http://") and not web_host.startswith("https://"):
                     web_host = f"http://{web_host}"
                     os.environ["CLEARML_WEB_HOST"] = web_host
-                
+
                 access_key = os.getenv("CLEARML_API_ACCESS_KEY") or settings.clearml_api_access_key
                 secret_key = os.getenv("CLEARML_API_SECRET_KEY") or settings.clearml_api_secret_key
-                
+
                 if access_key:
                     os.environ["CLEARML_API_ACCESS_KEY"] = access_key
                 if secret_key:
                     os.environ["CLEARML_API_SECRET_KEY"] = secret_key
-                
+
                 if not access_key or not secret_key:
-                    logger.warning("ClearML credentials не найдены. ClearML функциональность будет ограничена.")
+                    logger.warning(
+                        "ClearML credentials не найдены. ClearML функциональность будет ограничена."
+                    )
                     self.initialized = False
                     return
-                
+
                 clearml_conf_path = "/tmp/clearml.conf"
                 try:
                     with open(clearml_conf_path, "w") as f:
@@ -63,9 +70,9 @@ class ClearMLService:
                         f.write(f"  web_server: {web_host}\n")
                         f.write(f"  files_server: {web_host.replace(':8080', ':8081')}\n")
                         f.write(f"  credentials {{\n")
-                        f.write(f"    \"{api_host}\" {{\n")
-                        f.write(f"      access_key = \"{access_key}\"\n")
-                        f.write(f"      secret_key = \"{secret_key}\"\n")
+                        f.write(f'    "{api_host}" {{\n')
+                        f.write(f'      access_key = "{access_key}"\n')
+                        f.write(f'      secret_key = "{secret_key}"\n')
                         f.write(f"    }}\n")
                         f.write(f"  }}\n")
                         f.write(f"}}\n")
@@ -73,7 +80,7 @@ class ClearMLService:
                     logger.info(f"Создан файл конфигурации ClearML: {clearml_conf_path}")
                 except Exception as e:
                     logger.warning(f"Не удалось создать файл конфигурации ClearML: {e}")
-                
+
                 if not os.getenv("CLEARML_S3_HOST"):
                     s3_host = "minio:9000" if os.path.exists("/.dockerenv") else "localhost:9000"
                     os.environ["CLEARML_S3_HOST"] = s3_host
@@ -82,9 +89,11 @@ class ClearMLService:
                     os.environ["CLEARML_S3_BUCKET"] = "clearml-models"
                     os.environ["CLEARML_S3_REGION"] = "us-east-1"
                     os.environ["CLEARML_S3_USE_HTTPS"] = "false"
-                
+
                 self.initialized = True
-                logger.info(f"ClearML инициализирован (API: {os.getenv('CLEARML_API_HOST')}, S3: {os.getenv('CLEARML_S3_HOST')})")
+                logger.info(
+                    f"ClearML инициализирован (API: {os.getenv('CLEARML_API_HOST')}, S3: {os.getenv('CLEARML_S3_HOST')})"
+                )
             except Exception as e:
                 logger.warning(f"Не удалось инициализировать ClearML: {e}")
         else:
@@ -118,26 +127,30 @@ class ClearMLService:
                 try:
                     project = Project.get_project_id(project_name)
                     if project is None:
-                        Project.create(project_name=project_name, description="ML Service experiments")
+                        Project.create(
+                            project_name=project_name, description="ML Service experiments"
+                        )
                         logger.info(f"Проект {project_name} создан в ClearML")
                 except Exception as e:
-                    logger.debug(f"Проект {project_name} уже существует или ошибка при создании: {e}")
-            
+                    logger.debug(
+                        f"Проект {project_name} уже существует или ошибка при создании: {e}"
+                    )
+
             try:
-                if hasattr(Task, '_set_default_task'):
+                if hasattr(Task, "_set_default_task"):
                     Task._set_default_task(None)
                 current_task = Task.current_task()
                 if current_task:
                     try:
-                        if hasattr(current_task, 'close'):
+                        if hasattr(current_task, "close"):
                             current_task.close()
-                        elif hasattr(current_task, 'mark_completed'):
+                        elif hasattr(current_task, "mark_completed"):
                             current_task.mark_completed()
                     except:
                         pass
             except:
                 pass
-            
+
             task = Task.init(
                 project_name=project_name,
                 task_name=f"{model_type}_{model_id}",
@@ -159,8 +172,11 @@ class ClearMLService:
 
             return task
         except Exception as e:
-            logger.error(f"Ошибка при создании эксперимента в ClearML (model_id: {model_id}): {str(e)}")
+            logger.error(
+                f"Ошибка при создании эксперимента в ClearML (model_id: {model_id}): {str(e)}"
+            )
             import traceback
+
             logger.error(f"Traceback: {traceback.format_exc()}")
             return None
 
@@ -202,15 +218,18 @@ class ClearMLService:
                     return None
             else:
                 logger.info(f"Использую существующий Task {task.id} для model_id: {model_id}")
-            
+
             if metrics:
                 for metric_name, metric_value in metrics.items():
-                    if metric_value is not None and not (isinstance(metric_value, float) and (metric_value != metric_value or metric_value == float('inf'))):
+                    if metric_value is not None and not (
+                        isinstance(metric_value, float)
+                        and (metric_value != metric_value or metric_value == float("inf"))
+                    ):
                         task.logger.report_scalar(
                             title="Final Metrics",
                             series=metric_name,
                             value=float(metric_value),
-                            iteration=2
+                            iteration=2,
                         )
 
             if not os.path.exists(model_path):
@@ -221,11 +240,11 @@ class ClearMLService:
             output_model = OutputModel(task=task, name=model_name)
             output_model.update_weights(model_path)
             model_id_clearml = output_model.id
-            
+
             logger.info(
                 f"Модель сохранена в ClearML и загружена в S3 (model_id: {model_id_clearml}, task_id: {task.id})"
             )
-            
+
             try:
                 task.mark_completed()
                 logger.info(f"Task {task.id} успешно установлен в статус completed")
@@ -236,13 +255,13 @@ class ClearMLService:
                     logger.info(f"Task {task.id} статус установлен напрямую через status")
                 except Exception as e2:
                     logger.error(f"Не удалось установить статус completed для task {task.id}: {e2}")
-            
+
             try:
-                if hasattr(task, 'flush'):
+                if hasattr(task, "flush"):
                     task.flush()
             except Exception as e:
                 logger.debug(f"Не удалось выполнить flush для task {task.id}: {e}")
-            
+
             try:
                 Task._set_default_task(None)
             except:
@@ -252,6 +271,7 @@ class ClearMLService:
         except Exception as e:
             logger.error(f"Ошибка при сохранении модели в ClearML (model_id: {model_id}): {str(e)}")
             import traceback
+
             logger.error(f"Traceback: {traceback.format_exc()}")
             return None
 
@@ -274,12 +294,14 @@ class ClearMLService:
             local_path = os.path.join(settings.models_dir, f"{model_id}_clearml.pkl")
             model.get_weights(local_path)
 
-            logger.info(f"Модель загружена из ClearML (model_id: {model_id}, clearml_model_id: {clearml_model_id})")
+            logger.info(
+                f"Модель загружена из ClearML (model_id: {model_id}, clearml_model_id: {clearml_model_id})"
+            )
 
             return local_path
         except Exception as e:
             logger.error(f"Ошибка при загрузке модели из ClearML (model_id: {model_id}): {str(e)}")
             return None
 
-clearml_service = ClearMLService()
 
+clearml_service = ClearMLService()

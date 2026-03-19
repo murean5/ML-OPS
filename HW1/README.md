@@ -14,7 +14,7 @@ make all
 
 Эта команда запускает:
 - ClearML и зависимости (MongoDB, Redis, Elasticsearch) в Docker Compose
-- ml-api, ml-grpc, ml-dashboard, MinIO в Minikube
+- ml-api, ml-grpc, ml-dashboard, MinIO, VictoriaMetrics, Grafana, Loki, Promtail в Minikube
 - Port forwarding для доступа на `localhost`
 
 ### Остановка
@@ -32,6 +32,9 @@ make minikube-port-forward-stop  # Остановить port forwarding
 - **gRPC**: localhost:50051
 - **MinIO Console**: http://localhost:9001 (minioadmin/minioadmin)
 - **ClearML Web UI**: http://localhost:8080
+- **Grafana**: http://localhost:3000 (admin/admin)
+- **VictoriaMetrics**: http://localhost:8428
+- **Prometheus Metrics**: http://localhost:8000/metrics
 
 ## API
 
@@ -47,6 +50,9 @@ make minikube-port-forward-stop  # Остановить port forwarding
 - `POST /api/v1/models/train` - обучить
 - `POST /api/v1/models/{model_id}/predict` - предсказания
 - `DELETE /api/v1/models/{model_id}` - удалить
+
+**Observability:**
+- `GET /metrics` - Prometheus-совместимые метрики приложения
 
 ### Пример использования
 
@@ -75,6 +81,19 @@ curl -X POST "http://localhost:8000/api/v1/models/<model_id>/predict" \
 - Task получает статус `completed`
 
 Просмотр: http://localhost:8080 → проект "ml-service"
+
+## Мониторинг
+
+В рамках HW3 сервис инструментирован Prometheus-метриками и публикует их на `GET /metrics`.
+
+В Grafana автоматически поднимается дашборд `ML Service Observability` с панелями:
+- RPS по REST-эндпоинтам
+- latency p50 / p95 / p99
+- error rate для `4xx` и `5xx`
+- latency инференса `ml_inference_duration_seconds`
+- Loki-панель с логами namespace `ml-service`
+
+VictoriaMetrics скрейпит `ml-api` каждые 15 секунд.
 
 ## Конфигурация
 
@@ -110,7 +129,24 @@ make minikube-start           # Запустить Minikube
 make minikube-stop            # Остановить Minikube
 make minikube-port-forward    # Port forwarding
 make minikube-update-secret   # Обновить Secret из .env
+make loadtest-smoke           # Smoke нагрузочное тестирование
+make loadtest-baseline        # Baseline нагрузочное тестирование
+make loadtest-stress          # Stress нагрузочное тестирование
 ```
+
+## Нагрузочное тестирование
+
+Locust-сценарии находятся в `load_tests/`.
+
+Перед прогоном сидируются:
+- тестовый датасет из `example_data/sample_dataset.csv`
+- одна модель `random_forest` для инференса
+
+Артефакты HW3 лежат в `docs/hw3/`:
+- описание сценариев НТ
+- шаблон отчёта
+- скрин дашборда
+- HTML/CSV-отчёты Locust после запуска
 
 ## Типы моделей
 

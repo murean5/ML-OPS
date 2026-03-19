@@ -49,6 +49,7 @@ services:
 
   clearml-apiserver:
     image: allegroai/clearml:latest
+    platform: linux/amd64
     container_name: apiserver
     hostname: apiserver
     networks:
@@ -79,6 +80,7 @@ services:
 
   clearml-webserver:
     image: allegroai/clearml:latest
+    platform: linux/amd64
     container_name: clearml-webserver
     networks:
       - default
@@ -119,6 +121,7 @@ services:
 
   clearml-fileserver:
     image: allegroai/clearml:latest
+    platform: linux/amd64
     container_name: fileserver
     hostname: fileserver
     networks:
@@ -169,4 +172,3 @@ volumes:
   clearml_logs:
   clearml_config:
   elasticsearch_data:
-

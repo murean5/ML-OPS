@@ -3,8 +3,9 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.rest import routes
+from app.core.metrics import instrument_fastapi
 from app.core.logging import logger
-from app.services.minio_service import minio_service
+from app.services.minio_service import minio_service  # noqa: F401
 
 app = FastAPI(
     title="ML Service API",
@@ -21,6 +22,7 @@ app.add_middleware(
 )
 
 app.include_router(routes.router)
+instrument_fastapi(app)
 
 logger.info("REST API запущен")
 
@@ -29,4 +31,3 @@ logger.info("REST API запущен")
 async def root():
     """Корневой эндпоинт."""
     return {"message": "ML Service API", "docs": "/docs"}
-

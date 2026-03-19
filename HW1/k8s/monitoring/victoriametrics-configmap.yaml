@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: victoriametrics-config
+  namespace: ml-service
+data:
+  promscrape.yaml: |
+    global:
+      scrape_interval: 15s
+      external_labels:
+        cluster: ml-service
+    scrape_configs:
+      - job_name: ml-api
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - ml-api.ml-service.svc.cluster.local:8000

@@ -5,6 +5,7 @@ from pathlib import Path
 
 try:
     from dotenv import load_dotenv
+
     env_path = Path(__file__).parent.parent.parent / ".env"
     if env_path.exists():
         load_dotenv(env_path)
@@ -14,7 +15,7 @@ except ImportError:
 
 class Settings:
     """Настройки приложения."""
-    
+
     def __init__(self):
         self.api_host = os.getenv("API_HOST", "0.0.0.0")
         self.api_port = int(os.getenv("API_PORT", "8000"))

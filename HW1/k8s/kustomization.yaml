@@ -18,5 +18,18 @@ resources:
   - grpc/service.yaml
   - dashboard/deployment.yaml
   - dashboard/service.yaml
-
+  - monitoring/victoriametrics-configmap.yaml
+  - monitoring/victoriametrics-deployment.yaml
+  - monitoring/victoriametrics-service.yaml
+  - monitoring/grafana-datasources-configmap.yaml
+  - monitoring/grafana-dashboard-provider-configmap.yaml
+  - monitoring/grafana-dashboard-configmap.yaml
+  - monitoring/grafana-deployment.yaml
+  - monitoring/grafana-service.yaml
+  - monitoring/loki-configmap.yaml
+  - monitoring/loki-deployment.yaml
+  - monitoring/loki-service.yaml
+  - monitoring/promtail-rbac.yaml
+  - monitoring/promtail-configmap.yaml
+  - monitoring/promtail-daemonset.yaml
 

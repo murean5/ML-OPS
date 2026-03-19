@@ -1,4 +1,4 @@
-.PHONY: help all start stop restart status logs clean test build minikube-start minikube-stop minikube-deploy minikube-clean minikube-build minikube-port-forward minikube-port-forward-stop install api grpc dashboard proto lint test test-cov check
+.PHONY: help all start stop restart status logs clean test build minikube-start minikube-stop minikube-deploy minikube-clean minikube-build minikube-port-forward minikube-port-forward-stop install api grpc dashboard proto lint test test-cov check loadtest-smoke loadtest-baseline loadtest-stress
 
 help:
 	@echo "Dev команды:"
@@ -28,6 +28,11 @@ help:
 	@echo "  make minikube-port-forward - Port forwarding для доступа к сервисам"
 	@echo "  make minikube-clean   - Очистить развертывание"
 	@echo "  make minikube-update-secret - Обновить Secret из .env файла"
+	@echo ""
+	@echo "Нагрузочное тестирование:"
+	@echo "  make loadtest-smoke   - Небольшой прогон Locust (5 пользователей, 2 минуты)"
+	@echo "  make loadtest-baseline - Базовый прогон Locust (20 пользователей, 5 минут)"
+	@echo "  make loadtest-stress  - Стресс-прогон Locust (50 пользователей, 5 минут)"
 
 install:
 	poetry install
@@ -69,6 +74,8 @@ all: start minikube-start minikube-port-forward
 	@echo "REST API: http://localhost:8000"
 	@echo "Dashboard: http://localhost:8501"
 	@echo "MinIO Console: http://localhost:9001"
+	@echo "Grafana: http://localhost:3000"
+	@echo "VictoriaMetrics: http://localhost:8428"
 
 start:
 	@echo "Запуск ClearML и зависимостей..."
@@ -99,6 +106,9 @@ minikube-start:
 	@kubectl wait --for=condition=available --timeout=300s deployment/ml-api -n ml-service || true
 	@kubectl wait --for=condition=available --timeout=300s deployment/ml-dashboard -n ml-service || true
 	@kubectl wait --for=condition=available --timeout=300s deployment/minio -n ml-service || true
+	@kubectl wait --for=condition=available --timeout=300s deployment/victoriametrics -n ml-service || true
+	@kubectl wait --for=condition=available --timeout=300s deployment/grafana -n ml-service || true
+	@kubectl wait --for=condition=available --timeout=300s deployment/loki -n ml-service || true
 	@echo "Сервисы развернуты! Запустите: make minikube-port-forward"
 
 minikube-build:
@@ -107,8 +117,9 @@ minikube-build:
 	@eval $$(minikube docker-env) && docker build -f docker/Dockerfile.grpc -t ml-grpc:latest .
 	@eval $$(minikube docker-env) && docker build -f docker/Dockerfile.dashboard -t ml-dashboard:latest .
 
-minikube-deploy: minikube-update-secret
+minikube-deploy:
 	@kubectl apply -f k8s/namespace.yaml
+	@make minikube-update-secret
 	@kubectl apply -f k8s/minio/pvc.yaml
 	@kubectl apply -f k8s/api/pvc.yaml
 	@kubectl apply -f k8s/minio/deployment.yaml
@@ -136,3 +147,15 @@ minikube-port-forward-stop:
 
 minikube-clean: minikube-stop minikube-port-forward-stop
 	@kubectl delete namespace ml-service --ignore-not-found=true || true
+
+loadtest-smoke:
+	NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 poetry run python load_tests/seed_data.py
+	NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 poetry run locust -f load_tests/locustfile.py --headless --host http://localhost:8000 --users 5 --spawn-rate 2 --run-time 2m --html docs/hw3/locust-smoke.html --csv docs/hw3/locust-smoke
+
+loadtest-baseline:
+	NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 poetry run python load_tests/seed_data.py
+	NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 poetry run locust -f load_tests/locustfile.py --headless --host http://localhost:8000 --users 20 --spawn-rate 2 --run-time 5m --html docs/hw3/locust-baseline.html --csv docs/hw3/locust-baseline
+
+loadtest-stress:
+	NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 poetry run python load_tests/seed_data.py
+	NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 poetry run locust -f load_tests/locustfile.py --headless --host http://localhost:8000 --users 50 --spawn-rate 5 --run-time 5m --html docs/hw3/locust-stress.html --csv docs/hw3/locust-stress

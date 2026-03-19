@@ -99,6 +99,7 @@ async def retrain_model(
 
     try:
         import json
+
         hyperparams_dict = json.loads(hyperparameters) if hyperparameters else {}
 
         X, y = dataset_service.load_dataset(dataset_id)
@@ -200,11 +201,11 @@ async def upload_dataset(
 async def get_dataset(dataset_id: str):
     """Получить информацию о датасете."""
     logger.info(f"Request info о датасете {dataset_id}")
-    
+
     dataset_info = dataset_service.get_dataset(dataset_id)
     if not dataset_info:
         raise HTTPException(status_code=404, detail=f"Dataset {dataset_id} не найден")
-    
+
     return DatasetInfo(**dataset_info)
 
 

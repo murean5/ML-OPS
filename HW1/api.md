@@ -20,6 +20,12 @@ Swagger UI: `/docs`
 }
 ```
 
+### GET /metrics
+
+Prometheus-совместимый endpoint со служебными HTTP-метриками и кастомной histogram `ml_inference_duration_seconds`.
+
+Используется VictoriaMetrics для скрейпа в рамках HW3.
+
 ---
 
 ## Models
