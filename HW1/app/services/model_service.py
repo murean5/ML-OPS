@@ -3,12 +3,14 @@
 import os
 import uuid
 import json
+import time
 import numpy as np
 from datetime import datetime
 from typing import Dict, Optional, List, Union
 from app.models import LinearModel, RandomForestModel, BaseMLModel
 from app.core.config import settings
 from app.core.logging import logger
+from app.core.metrics import INFERENCE_DURATION_SECONDS
 from app.services.clearml_service import ClearMLService
 from app.services.minio_service import minio_service
 
@@ -25,27 +27,29 @@ class ModelService:
         self.clearml_service = ClearMLService()
         self._load_models_from_disk()
         logger.info("Инициализирован ModelService")
-    
+
     def _load_models_from_disk(self):
         """Load метаданные моделей из файловой системы."""
         if os.path.exists(self.metadata_file):
             try:
-                with open(self.metadata_file, 'r', encoding='utf-8') as f:
+                with open(self.metadata_file, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     for model_id, model_info in data.items():
-                        if isinstance(model_info.get('created_at'), str):
+                        if isinstance(model_info.get("created_at"), str):
                             try:
-                                model_info['created_at'] = datetime.fromisoformat(model_info['created_at'])
+                                model_info["created_at"] = datetime.fromisoformat(
+                                    model_info["created_at"]
+                                )
                             except Exception:
-                                model_info['created_at'] = datetime.now()
+                                model_info["created_at"] = datetime.now()
                         self.models[model_id] = model_info
                     logger.info(f"Загружено {len(self.models)} модеlей из метаданных")
             except Exception as e:
                 logger.warning(f"Не удалось загрузить метаданные моделей: {e}")
-        
+
         if os.path.exists(self.models_dir):
             for file_name in os.listdir(self.models_dir):
-                if file_name.endswith('.pkl') and file_name != '.gitkeep':
+                if file_name.endswith(".pkl") and file_name != ".gitkeep":
                     model_id = file_name[:-4]
                     if model_id not in self.models:
                         model_path = os.path.join(self.models_dir, file_name)
@@ -61,7 +65,7 @@ class ModelService:
                             "metrics": None,
                         }
                         logger.info(f"Найдена модель без метаданных: {model_id}")
-    
+
     def _save_model_metadata(self, model_id: Optional[str] = None):
         """Сохранить метаданные моделей в файл."""
         try:
@@ -69,18 +73,18 @@ class ModelService:
             for mid, info in self.models.items():
                 if model_id is None or mid == model_id:
                     info_copy = info.copy()
-                    if isinstance(info_copy.get('created_at'), datetime):
-                        info_copy['created_at'] = info_copy['created_at'].isoformat()
+                    if isinstance(info_copy.get("created_at"), datetime):
+                        info_copy["created_at"] = info_copy["created_at"].isoformat()
                     data[mid] = info_copy
-            
+
             all_data = {}
             if os.path.exists(self.metadata_file):
-                with open(self.metadata_file, 'r', encoding='utf-8') as f:
+                with open(self.metadata_file, "r", encoding="utf-8") as f:
                     all_data = json.load(f)
-            
+
             all_data.update(data)
-            
-            with open(self.metadata_file, 'w', encoding='utf-8') as f:
+
+            with open(self.metadata_file, "w", encoding="utf-8") as f:
                 json.dump(all_data, f, indent=2, ensure_ascii=False, default=str)
         except Exception as e:
             logger.warning(f"Не удалось сохранить метаданные модели: {e}")
@@ -148,26 +152,28 @@ class ModelService:
 
         task = None
         if self.clearml_service.initialized:
-            task = self.clearml_service.create_experiment(model_id, model_type, hyperparameters, dataset_id)
+            task = self.clearml_service.create_experiment(
+                model_id, model_type, hyperparameters, dataset_id
+            )
             if task:
                 task.logger.report_scalar(
-                    title="Training Progress",
-                    series="status",
-                    value=0.0,
-                    iteration=0
+                    title="Training Progress", series="status", value=0.0, iteration=0
                 )
 
         model = self.create_model(model_type, hyperparameters)
         metrics = model.train(X, y)
-        
+
         if task:
             for metric_name, metric_value in metrics.items():
-                if metric_value is not None and not (isinstance(metric_value, float) and (metric_value != metric_value or metric_value == float('inf'))):
+                if metric_value is not None and not (
+                    isinstance(metric_value, float)
+                    and (metric_value != metric_value or metric_value == float("inf"))
+                ):
                     task.logger.report_scalar(
                         title="Training Metrics",
                         series=metric_name,
                         value=float(metric_value),
-                        iteration=1
+                        iteration=1,
                     )
 
         model_path = os.path.join(self.models_dir, f"{model_id}.pkl")
@@ -182,12 +188,13 @@ class ModelService:
             metrics=metrics,
             task=task,
         )
-        
+
         self._save_model_to_minio(model_id, model_path)
 
         clean_metrics = {}
         if metrics:
             import math
+
             for key, value in metrics.items():
                 if isinstance(value, float):
                     if math.isnan(value) or math.isinf(value):
@@ -196,7 +203,7 @@ class ModelService:
                         clean_metrics[key] = value
                 elif value is not None:
                     clean_metrics[key] = value
-        
+
         self.models[model_id] = {
             "model_id": model_id,
             "model_type": model_type,
@@ -208,7 +215,7 @@ class ModelService:
             "clearml_model_id": clearml_model_id,
             "metrics": clean_metrics if clean_metrics else None,
         }
-        
+
         self._save_model_metadata(model_id)
 
         logger.info(
@@ -239,72 +246,78 @@ class ModelService:
         """
         return list(self.models.values())
 
-    def _convert_features_to_list(self, features: Union[List[List[float]], List[Dict[str, float]]]) -> List[List[float]]:
+    def _convert_features_to_list(
+        self, features: Union[List[List[float]], List[Dict[str, float]]]
+    ) -> List[List[float]]:
         """
         Конвертировать признаки в список списков.
-        
+
         Args:
             features: Признаки в виде списка списков или списка словарей
-            
+
         Returns:
             Список списков признаков
         """
         if not features:
             return []
-        
+
         if isinstance(features[0], list):
             return features
-        
+
         if isinstance(features[0], dict):
             keys = list(features[0].keys())
             keys.sort()
-            
+
             result = []
             for item in features:
                 values = [float(item.get(key, 0.0)) for key in keys]
                 result.append(values)
-            
+
             logger.info(
                 "Конвертированы признаки из словарей в списки",
-                extra={"samples": len(result), "features": len(keys), "keys": keys}
+                extra={"samples": len(result), "features": len(keys), "keys": keys},
             )
             return result
-        
-        raise ValueError(f"Неподдерживаемый формат признаков: {type(features[0]) if features else 'empty'}")
-    
+
+        raise ValueError(
+            f"Неподдерживаемый формат признаков: {type(features[0]) if features else 'empty'}"
+        )
+
     def _save_model_to_minio(self, model_id: str, model_path: str):
         """Сохранить модель в MinIO напрямую (резервный вариант)."""
         if not minio_service.client:
             return
-        
+
         try:
             bucket_name = "clearml-models"
             minio_service._ensure_bucket_exists(bucket_name)
-            
+
             object_name = f"models/{model_id}.pkl"
-            
-            with open(model_path, 'rb') as file_data:
+
+            with open(model_path, "rb") as file_data:
                 file_stat = os.stat(model_path)
                 minio_service.client.put_object(
                     bucket_name=bucket_name,
                     object_name=object_name,
                     data=file_data,
                     length=file_stat.st_size,
-                    content_type='application/octet-stream'
+                    content_type="application/octet-stream",
                 )
-            
+
             logger.info(
                 "Модель сохранена в MinIO",
-                extra={"model_id": model_id, "bucket": bucket_name, "object": object_name}
+                extra={"model_id": model_id, "bucket": bucket_name, "object": object_name},
             )
         except Exception as e:
             logger.error(
                 "Ошибка при сохранении модели в MinIO",
-                extra={"error": str(e), "model_id": model_id}
+                extra={"error": str(e), "model_id": model_id},
             )
             raise
 
-    def predict(self, model_id: str, features: Union[List[List[float]], List[Dict[str, float]]]) -> List[float]:
+    def predict(
+        self, model_id: str, features: Union[List[List[float]], List[Dict[str, float]]]
+    ) -> List[float]:
         """
         Получить предсказания от модели.
 
@@ -324,31 +337,37 @@ class ModelService:
 
         X = self._convert_features_to_list(features)
 
-        model = self.create_model(
-            model_info["model_type"], model_info["hyperparameters"]
-        )
-        clearml_model_id = model_info.get("clearml_model_id")
-        if clearml_model_id:
-            model_path = self.clearml_service.load_model(clearml_model_id, model_id)
-            if model_path and os.path.exists(model_path):
-                model.load(model_path)
-                logger.info(f"Модель {model_id} загружена из ClearML")
+        start_time = time.perf_counter()
+        try:
+            model = self.create_model(model_info["model_type"], model_info["hyperparameters"])
+            clearml_model_id = model_info.get("clearml_model_id")
+            if clearml_model_id:
+                model_path = self.clearml_service.load_model(clearml_model_id, model_id)
+                if model_path and os.path.exists(model_path):
+                    model.load(model_path)
+                    logger.info(f"Модель {model_id} загружена из ClearML")
+                else:
+                    model_path = model_info.get("model_path")
+                    if model_path and os.path.exists(model_path):
+                        model.load(model_path)
+                        logger.info(f"Модель {model_id} загружена локально")
+                    else:
+                        raise ValueError(
+                            f"Модель {model_id} не может быть загружена (ни из ClearML, ни локально)"
+                        )
             else:
                 model_path = model_info.get("model_path")
                 if model_path and os.path.exists(model_path):
                     model.load(model_path)
                     logger.info(f"Модель {model_id} загружена локально")
                 else:
-                    raise ValueError(f"Модель {model_id} не может быть загружена (ни из ClearML, ни локально)")
-        else:
-            model_path = model_info.get("model_path")
-            if model_path and os.path.exists(model_path):
-                model.load(model_path)
-                logger.info(f"Модель {model_id} загружена локально")
-            else:
-                raise ValueError(f"Модель {model_id} не найдена локально и нет ClearML ID")
+                    raise ValueError(f"Модель {model_id} не найдена локально и нет ClearML ID")
 
-        return model.predict(X)
+            return model.predict(X)
+        finally:
+            INFERENCE_DURATION_SECONDS.labels(model_type=model_info["model_type"]).observe(
+                time.perf_counter() - start_time
+            )
 
     def _resolve_model_path(self, model_id: str) -> str:
         """Resolve path to model file (from ClearML or local)."""
@@ -383,9 +402,7 @@ class ModelService:
             raise ValueError(f"Модеl {model_id} не найдена")
 
         model_path = self._resolve_model_path(model_id)
-        model = self.create_model(
-            model_info["model_type"], model_info["hyperparameters"]
-        )
+        model = self.create_model(model_info["model_type"], model_info["hyperparameters"])
         model.load(model_path)
         est = model.estimator
 
@@ -405,12 +422,9 @@ class ModelService:
             )
 
         feature_names = [f"f{i}" for i in range(len(imp))]
-        # для linear случайно отдаём флаг чтобы на стороне grpc перевернули (тест бага)
-        _reverse_importance = model_info["model_type"] == "linear"
         return {
             "feature_names": feature_names,
             "importance": imp.tolist(),
-            "_reverse_importance": _reverse_importance,
         }
 
     def retrain_model(
@@ -444,9 +458,7 @@ class ModelService:
         new_hyperparameters = hyperparameters or old_model_info["hyperparameters"]
         model_type = old_model_info["model_type"]
 
-        new_model_id = self.train_model(
-            model_type, dataset_id, new_hyperparameters, X, y
-        )
+        new_model_id = self.train_model(model_type, dataset_id, new_hyperparameters, X, y)
 
         logger.info(
             "Модель переобучена",
@@ -454,29 +466,6 @@ class ModelService:
         )
 
         return new_model_id
-
-    def _save_model_metadata(self, model_id: Optional[str] = None):
-        """Сохранить метаданные моделей в файл."""
-        try:
-            data = {}
-            for mid, info in self.models.items():
-                if model_id is None or mid == model_id:
-                    info_copy = info.copy()
-                    if isinstance(info_copy.get('created_at'), datetime):
-                        info_copy['created_at'] = info_copy['created_at'].isoformat()
-                    data[mid] = info_copy
-            
-            all_data = {}
-            if os.path.exists(self.metadata_file):
-                with open(self.metadata_file, 'r', encoding='utf-8') as f:
-                    all_data = json.load(f)
-            
-            all_data.update(data)
-            
-            with open(self.metadata_file, 'w', encoding='utf-8') as f:
-                json.dump(all_data, f, indent=2, ensure_ascii=False, default=str)
-        except Exception as e:
-            logger.warning(f"Не удалось сохранить метаданные модели: {e}")
 
     def delete_model(self, model_id: str) -> bool:
         """
@@ -504,4 +493,3 @@ class ModelService:
 
 
 model_service = ModelService()
-

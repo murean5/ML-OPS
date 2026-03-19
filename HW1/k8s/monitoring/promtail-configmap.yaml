@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: promtail-config
+  namespace: ml-service
+data:
+  promtail.yaml: |
+    server:
+      http_listen_port: 9080
+      grpc_listen_port: 0
+    positions:
+      filename: /run/promtail/positions.yaml
+    clients:
+      - url: http://loki:3100/loki/api/v1/push
+    scrape_configs:
+      # Minikube single-node fallback: read namespace pod logs directly from hostPath.
+      # This is more reliable here than Kubernetes SD, which can resolve to 0 active targets.
+      - job_name: ml-service-pods
+        static_configs:
+          - targets:
+              - localhost
+            labels:
+              job: ml-service-pods
+              namespace: ml-service
+              __path__: /var/log/pods/ml-service_*/*/*.log
+        pipeline_stages:
+          - docker: {}

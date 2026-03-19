@@ -9,18 +9,35 @@ spec:
       restartPolicy: OnFailure
       containers:
       - name: mc
-        image: minio/mc:latest
+        image: ml-api:latest
+        imagePullPolicy: Never
         command:
-        - /bin/sh
+        - python
         - -c
         - |
-          echo "Waiting for MinIO to be ready..."
-          until mc alias set myminio http://minio:9000 minioadmin minioadmin 2>/dev/null; do
-            echo "Waiting for MinIO..."
-            sleep 5
-          done
-          echo "MinIO connected, creating buckets..."
-          mc mb myminio/dvc-storage --ignore-existing || true
-          mc mb myminio/clearml-models --ignore-existing || true
-          echo "MinIO buckets initialized: dvc-storage, clearml-models"
+          import time
+          from minio import Minio
 
+          client = Minio(
+              endpoint="minio:9000",
+              access_key="minioadmin",
+              secret_key="minioadmin",
+              secure=False,
+          )
+
+          print("Waiting for MinIO to be ready...")
+          for _ in range(30):
+              try:
+                  client.bucket_exists(bucket_name="dvc-storage")
+                  break
+              except Exception:
+                  print("Waiting for MinIO...")
+                  time.sleep(5)
+          else:
+              raise RuntimeError("MinIO is not ready")
+
+          for bucket in ("dvc-storage", "clearml-models"):
+              if not client.bucket_exists(bucket_name=bucket):
+                  client.make_bucket(bucket_name=bucket)
+
+          print("MinIO buckets initialized: dvc-storage, clearml-models")

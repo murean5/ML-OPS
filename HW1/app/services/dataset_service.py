@@ -25,47 +25,46 @@ class DatasetService:
         self._load_metadata_from_file()
         self._load_datasets_from_minio()
         logger.info("Инициализирован DatasetService")
-    
+
     def _load_metadata_from_file(self):
         """Загрузить метаданные датасетов из файла."""
         if os.path.exists(self.metadata_file):
             try:
-                with open(self.metadata_file, 'r', encoding='utf-8') as f:
+                with open(self.metadata_file, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     for dataset_id, dataset_info in data.items():
-                        if isinstance(dataset_info.get('created_at'), str):
+                        if isinstance(dataset_info.get("created_at"), str):
                             try:
-                                dataset_info['created_at'] = datetime.fromisoformat(dataset_info['created_at'])
+                                dataset_info["created_at"] = datetime.fromisoformat(
+                                    dataset_info["created_at"]
+                                )
                             except:
-                                dataset_info['created_at'] = datetime.now()
+                                dataset_info["created_at"] = datetime.now()
                         self.datasets[dataset_id] = dataset_info
                     logger.info(f"Загружено {len(self.datasets)} датасетов из метаданных")
             except Exception as e:
                 logger.warning(f"Не удалось загрузить метаданные датасетов: {e}")
-    
+
     def _save_metadata_to_file(self):
         """Сохранить метаданные датасетов в файл."""
         try:
             data = {}
             for dataset_id, dataset_info in self.datasets.items():
                 info_copy = dataset_info.copy()
-                if isinstance(info_copy.get('created_at'), datetime):
-                    info_copy['created_at'] = info_copy['created_at'].isoformat()
+                if isinstance(info_copy.get("created_at"), datetime):
+                    info_copy["created_at"] = info_copy["created_at"].isoformat()
                 data[dataset_id] = info_copy
-            
-            with open(self.metadata_file, 'w', encoding='utf-8') as f:
+
+            with open(self.metadata_file, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2, ensure_ascii=False, default=str)
         except Exception as e:
             logger.warning(f"Не удалось сохранить метаданные датасетов: {e}")
-    
+
     def _load_datasets_from_minio(self):
         """Загрузить список датасетов из DVC."""
         pass
-    
 
-    def upload_dataset(
-        self, file_name: str, file_content: bytes, format: str = "csv"
-    ) -> str:
+    def upload_dataset(self, file_name: str, file_content: bytes, format: str = "csv") -> str:
         """
         Загрузить датасет и сохранить в DVC.
 
@@ -96,7 +95,7 @@ class DatasetService:
             "created_at": datetime.now(),
             "dvc_version": dvc_version,
         }
-        
+
         self._save_metadata_to_file()
 
         logger.info(
@@ -104,7 +103,6 @@ class DatasetService:
         )
 
         return dataset_id
-    
 
     def get_dataset(self, dataset_id: str) -> Optional[Dict]:
         """
@@ -192,18 +190,17 @@ class DatasetService:
 
         if os.path.exists(filepath):
             os.remove(filepath)
-        
+
         dvc_file = f"{filepath}.dvc"
         if os.path.exists(dvc_file):
             os.remove(dvc_file)
 
         del self.datasets[dataset_id]
-        
+
         self._save_metadata_to_file()
-        
+
         logger.info(f"Датасет удален: {dataset_id}")
         return True
-    
+
 
 dataset_service = DatasetService()
-

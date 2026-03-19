@@ -25,6 +25,7 @@ wheels/
 venv/
 env/
 ENV/
+.venv/
 
 # IDE
 .vscode/
@@ -50,6 +51,11 @@ logs/
 .env
 .env.local
 
+# Local caches
+.poetry-cache/
+.pytest_cache/
+.mypy_cache/
+
 # OS
 .DS_Store
 Thumbs.db
@@ -60,3 +66,5 @@ clearml.conf
 # Kubernetes
 *.kubeconfig
 
+# Local load test state
+load_tests/.seed.json

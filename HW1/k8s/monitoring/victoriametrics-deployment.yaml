@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: victoriametrics
+  namespace: ml-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: victoriametrics
+  template:
+    metadata:
+      labels:
+        app: victoriametrics
+    spec:
+      containers:
+        - name: victoriametrics
+          image: victoriametrics/victoria-metrics:v1.110.0
+          args:
+            - -promscrape.config=/etc/victoriametrics/promscrape.yaml
+            - -retentionPeriod=7d
+          ports:
+            - containerPort: 8428
+              name: http
+          volumeMounts:
+            - name: config
+              mountPath: /etc/victoriametrics
+            - name: storage
+              mountPath: /victoria-metrics-data
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8428
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8428
+            initialDelaySeconds: 20
+            periodSeconds: 20
+      volumes:
+        - name: config
+          configMap:
+            name: victoriametrics-config
+        - name: storage
+          emptyDir: {}

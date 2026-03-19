@@ -6,7 +6,7 @@ from pythonjsonlogger import jsonlogger
 
 log_handler = logging.StreamHandler(sys.stdout)
 formatter = jsonlogger.JsonFormatter(
-    '%(asctime)s %(name)s %(levelname)s %(message)s %(pathname)s %(lineno)d'
+    "%(asctime)s %(name)s %(levelname)s %(message)s %(pathname)s %(lineno)d"
 )
 log_handler.setFormatter(formatter)
 

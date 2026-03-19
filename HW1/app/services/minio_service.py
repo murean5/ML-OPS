@@ -15,8 +15,8 @@ class MinIOService:
         self.dvc_bucket = "dvc-storage"
         try:
             endpoint = settings.minio_endpoint
-            endpoint = endpoint.replace('http://', '').replace('https://', '')
-            
+            endpoint = endpoint.replace("http://", "").replace("https://", "")
+
             self.client = Minio(
                 endpoint=endpoint,
                 access_key=settings.minio_access_key,
@@ -30,13 +30,13 @@ class MinIOService:
     def _ensure_bucket_exists(self, bucket_name: str):
         """
         Создать бакет если его нет.
-        
+
         Args:
             bucket_name: Имя бакета
         """
         if self.client is None:
             return
-            
+
         try:
             if self.client.bucket_exists(bucket_name=bucket_name):
                 logger.info(
@@ -44,7 +44,7 @@ class MinIOService:
                     extra={"bucket": bucket_name},
                 )
                 return
-            
+
             self.client.make_bucket(bucket_name=bucket_name)
             logger.info(
                 "Создан бакет в MinIO",
@@ -69,4 +69,3 @@ class MinIOService:
 
 
 minio_service = MinIOService()
-
